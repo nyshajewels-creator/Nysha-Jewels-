@@ -47,6 +47,7 @@ export interface Order {
   
   // New Order Specifics
   purity?: string; // e.g., 22k, 18k
+  metalColor?: string; // e.g., Yellow Gold, White Gold, Rose Gold
   weight?: string; // approx grams
   diamondWeight?: string; // carats
   size?: string;

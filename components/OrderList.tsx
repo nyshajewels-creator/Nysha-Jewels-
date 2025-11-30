@@ -1,7 +1,7 @@
 
 import React, { useState } from 'react';
 import { Order, OrderStatus } from '../types';
-import { Search, Filter, Calendar, AlertTriangle } from 'lucide-react';
+import { Search, Filter, Calendar, AlertTriangle, Image as ImageIcon } from 'lucide-react';
 
 interface OrderListProps {
   orders: Order[];
@@ -102,7 +102,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, onSelectOrder }) =
       </div>
 
       {/* List */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {filteredOrders.length === 0 ? (
           <div className="col-span-full text-center py-12 text-slate-400">
             <Filter className="w-12 h-12 mx-auto mb-3 opacity-20" />
@@ -111,44 +111,87 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, onSelectOrder }) =
         ) : (
           filteredOrders.map(order => {
              const isOverdue = new Date(order.deliveryDate) < new Date() && order.status !== OrderStatus.COMPLETED && order.status !== OrderStatus.DELIVERED;
+             const hasPhoto = order.photos && order.photos.length > 0;
              
              return (
               <div 
                 key={order.id}
                 onClick={() => onSelectOrder(order)}
-                className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 hover:shadow-md hover:border-amber-300 transition-all cursor-pointer group"
+                className="flex bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-md hover:border-amber-300 transition-all cursor-pointer group"
               >
-                <div className="flex justify-between items-start mb-3">
-                  <div>
-                    <h3 className="font-semibold text-slate-800 group-hover:text-amber-700 transition-colors">{order.customerName}</h3>
-                    <p className="text-xs text-slate-500">{order.itemType} • {order.type}</p>
-                  </div>
-                  <span className={`px-2 py-1 rounded text-xs font-semibold border ${getStatusColor(order.status)}`}>
-                    {order.status}
-                  </span>
-                </div>
-                
-                <div className="space-y-2 text-sm text-slate-600 mb-4">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-slate-400" />
-                    <span className={isOverdue ? "text-red-600 font-medium flex items-center gap-1" : ""}>
-                      {new Date(order.deliveryDate).toLocaleDateString()}
-                      {isOverdue && <AlertTriangle className="w-3 h-3" />}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center border-t border-slate-100 pt-2 mt-2">
-                    <span>Est: ₹{order.priceEstimate}</span>
-                    <span className="text-slate-400 text-xs">ID: #{order.id.slice(-4)}</span>
-                  </div>
+                {/* Left Side: Image - Fixed Width to prioritize text space */}
+                <div className="w-32 sm:w-40 bg-slate-100 relative shrink-0">
+                   {hasPhoto ? (
+                     <img src={order.photos[0]} alt="Order" className="absolute inset-0 w-full h-full object-cover" />
+                   ) : (
+                     <div className="w-full h-full min-h-[140px] flex flex-col items-center justify-center text-slate-300 p-4">
+                       <ImageIcon className="w-8 h-8 mb-2 opacity-50" />
+                       <span className="text-[10px] uppercase font-bold tracking-wider">No Image</span>
+                     </div>
+                   )}
+                   {/* Photo Count Badge if > 1 */}
+                   {order.photos.length > 1 && (
+                     <div className="absolute bottom-2 right-2 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded-md font-medium z-10">
+                       +{order.photos.length - 1}
+                     </div>
+                   )}
                 </div>
 
-                {order.photos.length > 0 && (
-                  <div className="mt-3 flex gap-1 overflow-hidden h-12 rounded bg-slate-100">
-                    {order.photos.slice(0, 3).map((p, i) => (
-                      <img key={i} src={p} alt="ref" className="h-full w-auto object-cover opacity-80" />
-                    ))}
+                {/* Right Side: Details - Flex Grow */}
+                <div className="flex-1 p-3 sm:p-4 flex flex-col justify-between min-w-0">
+                  <div>
+                    {/* Header */}
+                    <div className="flex justify-between items-start mb-2 gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-slate-800 text-lg leading-tight group-hover:text-amber-700 transition-colors truncate">
+                            {order.itemType}
+                        </h3>
+                        <p className="text-sm font-medium text-amber-600 truncate">{order.customerName}</p>
+                      </div>
+                      <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] uppercase font-bold border ${getStatusColor(order.status)}`}>
+                        {order.status}
+                      </span>
+                    </div>
+
+                    {/* Specs Grid */}
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-slate-500 mt-1">
+                        <div className="flex flex-col">
+                            <span className="text-[10px] text-slate-400">Size</span>
+                            <span className="font-medium text-slate-700 truncate">{order.size || '-'}</span>
+                        </div>
+                        <div className="flex flex-col">
+                            <span className="text-[10px] text-slate-400">Purity</span>
+                            <span className="font-medium text-slate-700 truncate">{order.purity || '-'}</span>
+                        </div>
+                        <div className="flex flex-col">
+                            <span className="text-[10px] text-slate-400">Metal</span>
+                            <span className="font-medium text-slate-700 truncate">{order.metalColor || '-'}</span>
+                        </div>
+                        <div className="flex flex-col">
+                            <span className="text-[10px] text-slate-400">Gold</span>
+                            <span className="font-medium text-slate-700 truncate">{order.weight ? `${order.weight}g` : '-'}</span>
+                        </div>
+                        <div className="flex flex-col">
+                            <span className="text-[10px] text-slate-400">Diamond</span>
+                            <span className="font-medium text-slate-700 truncate">{order.diamondWeight ? `${order.diamondWeight}ct` : '-'}</span>
+                        </div>
+                    </div>
                   </div>
-                )}
+                  
+                  {/* Footer (Delivery & ID) */}
+                  <div className="mt-3 pt-2 border-t border-slate-100 flex justify-between items-end">
+                    <div className="flex flex-col">
+                        <span className="text-[10px] text-slate-400 uppercase">Delivery</span>
+                        <div className="flex items-center gap-1">
+                            <Calendar className={`w-3 h-3 ${isOverdue ? "text-red-500" : "text-slate-400"}`} />
+                            <span className={`text-xs font-bold ${isOverdue ? "text-red-600" : "text-slate-700"}`}>
+                                {new Date(order.deliveryDate).toLocaleDateString()}
+                            </span>
+                        </div>
+                    </div>
+                    <span className="text-xs text-slate-400 font-mono">#{order.id.slice(-4)}</span>
+                  </div>
+                </div>
               </div>
             );
           })

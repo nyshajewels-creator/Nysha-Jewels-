@@ -1,8 +1,9 @@
+
 import React, { useState } from 'react';
 import { Order, OrderStatus } from '../types';
 import { ORDER_STATUSES } from '../constants';
 import { Button } from './Button';
-import { ArrowLeft, Check, Download, MessageCircle, Share2, Sparkles, Phone, Hammer, Send } from 'lucide-react';
+import { ArrowLeft, Check, Download, MessageCircle, Share2, Sparkles, Phone, Hammer, Send, Image as ImageIcon } from 'lucide-react';
 import { generateCustomerMessage } from '../services/geminiService';
 
 interface OrderDetailProps {
@@ -32,6 +33,7 @@ export const OrderDetail: React.FC<OrderDetailProps> = ({ order, onBack, onUpdat
   const [generatedMsg, setGeneratedMsg] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isSavingImage, setIsSavingImage] = useState(false);
 
   const handleStatusChange = (newStatus: OrderStatus) => {
     onUpdateStatus(order.id, newStatus);
@@ -53,7 +55,7 @@ Order #: ${order.id.slice(-6)}
 *Item:* ${order.itemType} (${order.type})
 *Gold Wt:* ${order.weight || 'N/A'}g
 *Diamond Wt:* ${order.diamondWeight || 'N/A'}ct
-*Purity:* ${order.purity || 'N/A'}
+*Purity:* ${order.purity || 'N/A'} ${order.metalColor ? `(${order.metalColor})` : ''}
 *Size:* ${order.size || 'N/A'}
 *Delivery:* ${new Date(order.deliveryDate).toLocaleDateString()}
 ----------------
@@ -64,11 +66,21 @@ Order #: ${order.id.slice(-6)}
     // 2. Prepare files if photos exist
     const filesArray: File[] = [];
     if (order.photos && order.photos.length > 0) {
-      const blob = dataURItoBlob(order.photos[0]);
-      if (blob) {
-        // Create a fake filename
-        const file = new File([blob], "order_design.png", { type: blob.type });
-        filesArray.push(file);
+      // Generate the stamped version for sharing
+      const stampedDataUrl = await generateStampedImage(order);
+      if (stampedDataUrl) {
+         const blob = dataURItoBlob(stampedDataUrl);
+         if (blob) {
+            const file = new File([blob], "Nysha_Order_Detail.jpg", { type: 'image/jpeg' });
+            filesArray.push(file);
+         }
+      } else {
+        // Fallback to raw
+        const blob = dataURItoBlob(order.photos[0]);
+        if (blob) {
+            const file = new File([blob], "order_ref.png", { type: blob.type });
+            filesArray.push(file);
+        }
       }
     }
 
@@ -81,7 +93,6 @@ Order #: ${order.id.slice(-6)}
         });
       } catch (error) {
         console.warn("Share failed or cancelled", error);
-        // Fallback if share fails (e.g. user cancelled)
       }
     } else {
       // 4. Desktop / Fallback: Open WhatsApp Web with text only
@@ -89,6 +100,133 @@ Order #: ${order.id.slice(-6)}
       window.open(`https://wa.me/?text=${encodedText}`, '_blank');
     }
   };
+
+  const generateStampedImage = (order: Order): Promise<string | null> => {
+    return new Promise((resolve) => {
+        if (!order.photos || order.photos.length === 0) {
+            resolve(null);
+            return;
+        }
+
+        const img = new Image();
+        img.src = order.photos[0];
+        img.crossOrigin = "anonymous";
+
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            if(!ctx) { resolve(null); return; }
+
+            // Layout Strategy: Side-by-Side
+            // Left: Image (Full Height)
+            // Right: Text Details
+            
+            const imgWidth = img.width;
+            const imgHeight = img.height;
+            
+            // Calculate layout metrics based on image height
+            // We want roughly 12 vertical slots (Title + Spacing + 8 Fields + Padding)
+            const numLines = 12;
+            const lineHeight = Math.max(24, Math.floor(imgHeight / numLines)); 
+            const fontSize = Math.floor(lineHeight * 0.55);
+            const padding = Math.floor(lineHeight * 0.8);
+
+            // Prepare Text Lines
+            const lines = [
+                { label: "Item", value: order.itemType },
+                { label: "Customer", value: order.customerName },
+                { label: "Size", value: order.size || '-' },
+                { label: "Purity", value: order.purity || '-' },
+                { label: "Metal Colour", value: order.metalColor || '-' },
+                { label: "Gold Weight", value: order.weight ? `${order.weight}g` : '-' },
+                { label: "Diamond Wt", value: order.diamondWeight ? `${order.diamondWeight}ct` : '-' },
+                { label: "Delivery", value: new Date(order.deliveryDate).toLocaleDateString() },
+            ];
+
+            // Measure Text to determine Panel Width
+            ctx.font = `bold ${fontSize}px sans-serif`;
+            let maxLabelWidth = 0;
+            let maxValueWidth = 0;
+            
+            lines.forEach(line => {
+                const lw = ctx.measureText(line.label + ": ").width;
+                if (lw > maxLabelWidth) maxLabelWidth = lw;
+                
+                // Switch to normal font for value measurement
+                ctx.font = `${fontSize}px sans-serif`;
+                const vw = ctx.measureText(line.value).width;
+                if (vw > maxValueWidth) maxValueWidth = vw;
+                
+                // Reset to bold for next label
+                ctx.font = `bold ${fontSize}px sans-serif`;
+            });
+
+            // Ensure panel isn't too narrow or too wide
+            const minPanelWidth = Math.floor(imgWidth * 0.4); 
+            const calcPanelWidth = maxLabelWidth + maxValueWidth + (padding * 3);
+            const panelWidth = Math.max(minPanelWidth, calcPanelWidth);
+
+            // Set Canvas Dimensions
+            canvas.height = imgHeight;
+            canvas.width = imgWidth + panelWidth;
+
+            // 1. Draw Image on Left
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+
+            // 2. Draw Text Panel on Right
+            const panelX = imgWidth;
+            ctx.fillStyle = '#0f172a'; // slate-900
+            ctx.fillRect(panelX, 0, panelWidth, imgHeight);
+
+            // 3. Draw Header (Brand)
+            let currentY = padding * 1.5;
+            const textLeftX = panelX + padding;
+            
+            ctx.fillStyle = '#d97706'; // amber-600
+            ctx.font = `bold ${Math.floor(fontSize * 1.4)}px sans-serif`;
+            ctx.textBaseline = 'top';
+            ctx.fillText("NYSHA JEWELS", textLeftX, currentY);
+            
+            currentY += lineHeight * 2; // Extra space after header
+
+            // 4. Draw Details
+            lines.forEach(line => {
+                // Label
+                ctx.fillStyle = '#94a3b8'; // slate-400
+                ctx.font = `${fontSize}px sans-serif`;
+                ctx.fillText(line.label, textLeftX, currentY);
+                
+                // Value (New Line or Same Line? Side by side is better)
+                // Let's render value below label for compactness if panel is narrow, 
+                // but side-by-side looks cleaner given "Tab" description.
+                // Let's do Value on the next line or offset?
+                // Given the height constraint, let's do: Label: Value
+                
+                const labelWidth = ctx.measureText(line.label + ": ").width;
+                
+                ctx.fillStyle = '#f8fafc'; // slate-50
+                ctx.font = `bold ${fontSize}px sans-serif`;
+                // Draw value slightly offset to align nicely? Or just standard flow
+                // Simple flow: Label...... Value
+                
+                // Actually, let's stack them vertically if we have height
+                // Label (small) -> Value (Big)
+                // But let's stick to Label: Value for density
+                ctx.fillText(`:  ${line.value}`, textLeftX + maxLabelWidth, currentY);
+                
+                currentY += lineHeight * 1.2;
+            });
+
+            resolve(canvas.toDataURL('image/jpeg', 0.9));
+        };
+        
+        img.onerror = () => {
+            resolve(null);
+        }
+    });
+  }
 
   const handleDownloadPDF = async () => {
     setIsDownloading(true);
@@ -121,6 +259,25 @@ Order #: ${order.id.slice(-6)}
     }
   };
 
+  const handleSaveAsJPEG = async () => {
+    if (!order.photos || order.photos.length === 0) {
+        alert("No photo available to generate image.");
+        return;
+    }
+    setIsSavingImage(true);
+    
+    const dataUrl = await generateStampedImage(order);
+    if (dataUrl) {
+        const link = document.createElement('a');
+        link.download = `NYSHA_${order.customerName.replace(/\s+/g,'_')}_${order.itemType}.jpg`;
+        link.href = dataUrl;
+        link.click();
+    } else {
+        alert("Failed to generate image.");
+    }
+    setIsSavingImage(false);
+  };
+
   const whatsappLink = order.customerPhone 
     ? `https://wa.me/${order.customerPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(generatedMsg)}`
     : `https://wa.me/?text=${encodeURIComponent(generatedMsg)}`;
@@ -151,19 +308,16 @@ Order #: ${order.id.slice(-6)}
           <div id="printable-area" className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
             
             {/* Header - Always visible now to ensure it is captured in PDF */}
-            <div className="mb-6 border-b border-slate-200 pb-4 flex items-center gap-6">
-               <img 
-                  src="logo.png" 
-                  alt="Nysha Jewels" 
-                  className="h-32 w-auto object-contain"
-               />
-               <div className="flex-1">
-                  <h1 className="text-3xl font-bold text-slate-900 uppercase tracking-wide">NYSHA JEWELS</h1>
-                  <div className="flex justify-between items-center mt-1">
-                    <p className="text-slate-600 font-medium text-sm uppercase tracking-wider">Job Card / Work Order</p>
-                    <p className="text-slate-800 font-bold">#{order.id.slice(-6)}</p>
-                  </div>
-               </div>
+            <div className="mb-6 border-b border-slate-200 pb-4 flex items-center gap-4">
+                <img src="logo.png" alt="Logo" className="h-32 w-auto object-contain" />
+                <div>
+                    <h1 className="text-3xl font-bold text-slate-900 tracking-tight">NYSHA JEWELS</h1>
+                    <div className="flex items-center gap-2 mt-1">
+                        <p className="text-slate-600 font-medium text-sm uppercase tracking-wide">Job Card</p>
+                        <span className="text-slate-300">|</span>
+                        <p className="text-slate-800 font-bold text-sm">#{order.id.slice(-6)}</p>
+                    </div>
+                </div>
             </div>
 
             <div className="flex justify-between items-start mb-6">
@@ -186,7 +340,7 @@ Order #: ${order.id.slice(-6)}
               <div>
                 <p className="text-slate-500">Specifications</p>
                 <p className="font-medium">
-                  {order.purity || '-'} 
+                  {order.purity || '-'} {order.metalColor ? `(${order.metalColor})` : ''}
                   {order.weight ? ` • Gold: ${order.weight}g` : ''} 
                   {order.diamondWeight ? ` • Dia: ${order.diamondWeight}ct` : ''}
                   {order.size ? ` • Size: ${order.size}` : ''}
@@ -255,9 +409,14 @@ Order #: ${order.id.slice(-6)}
             <p className="text-xs text-amber-700 mb-4">
                 Share a formatted Job Card with photo directly to the Karigar or Customer.
             </p>
-            <Button onClick={handleWhatsAppShare} className="w-full bg-green-600 hover:bg-green-700 border-transparent text-white flex items-center justify-center gap-2">
-                <MessageCircle className="w-4 h-4" /> Share on WhatsApp
-            </Button>
+            <div className="space-y-2">
+                <Button onClick={handleWhatsAppShare} disabled={isSavingImage} className="w-full bg-green-600 hover:bg-green-700 border-transparent text-white flex items-center justify-center gap-2">
+                    <MessageCircle className="w-4 h-4" /> {isSavingImage ? 'Processing...' : 'Share on WhatsApp'}
+                </Button>
+                <Button onClick={handleSaveAsJPEG} disabled={isSavingImage || order.photos.length === 0} variant="secondary" className="w-full flex items-center justify-center gap-2">
+                    <ImageIcon className="w-4 h-4" /> {isSavingImage ? 'Processing...' : 'Save Photo with Details'}
+                </Button>
+            </div>
           </div>
 
           {/* Payment Info */}

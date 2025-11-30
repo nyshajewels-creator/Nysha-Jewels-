@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { Layout, LayoutDashboard, PlusCircle, Users, Package } from 'lucide-react';
 import { Order, OrderStatus, ViewState, Customer } from './types';
@@ -110,13 +111,18 @@ const App: React.FC = () => {
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       {/* Sidebar - Dark Grey Theme */}
       <aside className="w-64 bg-slate-900 border-r border-slate-800 hidden md:flex flex-col text-slate-300">
-        <div className="p-6 border-b border-slate-800 flex flex-row items-center gap-4">
+        <div className="p-6 border-b border-slate-800 flex items-center gap-3">
           <img 
              src="logo.png" 
-             alt="Nysha Jewels" 
-             className="h-20 w-auto object-contain" 
+             alt="N" 
+             className="w-8 h-8 object-contain" 
+             onError={(e) => {
+               e.currentTarget.style.display = 'none';
+               e.currentTarget.nextElementSibling?.classList.remove('hidden');
+             }} 
            />
-          <h1 className="text-xl font-bold text-white tracking-wide leading-tight">NYSHA<br/>JEWELS</h1>
+           <div className="w-8 h-8 bg-amber-600 rounded-lg flex items-center justify-center text-white font-bold hidden">N</div>
+          <h1 className="text-xl font-bold text-white tracking-wide">NYSHA JEWELS</h1>
         </div>
         
         <nav className="flex-1 p-4 space-y-1">
@@ -138,12 +144,17 @@ const App: React.FC = () => {
       <main className="flex-1 overflow-auto">
         {/* Mobile Header - Dark Grey Theme */}
         <div className="md:hidden bg-slate-900 border-b border-slate-800 p-4 flex justify-between items-center sticky top-0 z-10 text-white shadow-md">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <img 
                src="logo.png" 
-               alt="Nysha Jewels" 
-               className="h-14 w-auto object-contain"
+               alt="N" 
+               className="w-8 h-8 object-contain"
+               onError={(e) => {
+                 e.currentTarget.style.display = 'none';
+                 e.currentTarget.nextElementSibling?.classList.remove('hidden');
+               }} 
              />
+             <div className="w-8 h-8 bg-amber-600 rounded-lg flex items-center justify-center text-white font-bold hidden">N</div>
             <span className="font-bold text-white text-lg tracking-wide">NYSHA JEWELS</span>
           </div>
           <button onClick={() => setCurrentView('NEW_ORDER')} className="p-2 bg-slate-800 text-amber-500 rounded-full border border-slate-700 hover:bg-slate-700 transition-colors">

@@ -21,6 +21,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ onSubmit, onCancel }) => {
     orderDate: new Date().toISOString().split('T')[0],
     itemType: ItemType.RING,
     purity: '22k',
+    metalColor: 'Yellow Gold',
     weight: '',
     diamondWeight: '',
     size: '',
@@ -112,7 +113,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ onSubmit, onCancel }) => {
   const handleGenerateDescription = async () => {
     if (!formData.itemType) return;
     setIsGenerating(true);
-    const keywords = `${formData.itemType} ${formData.purity} ${formData.weight ? 'Gold: ' + formData.weight + 'g' : ''} ${formData.diamondWeight ? 'Diamond: ' + formData.diamondWeight + 'ct' : ''} ${formData.notes}`;
+    const keywords = `${formData.itemType} ${formData.purity} ${formData.metalColor} ${formData.weight ? 'Gold: ' + formData.weight + 'g' : ''} ${formData.diamondWeight ? 'Diamond: ' + formData.diamondWeight + 'ct' : ''} ${formData.notes}`;
     const description = await generateDesignDescription(keywords);
     setFormData(prev => ({ ...prev, description: description }));
     setIsGenerating(false);
@@ -131,6 +132,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ onSubmit, onCancel }) => {
       description: formData.description,
       deliveryDate: formData.deliveryDate,
       purity: formData.purity,
+      metalColor: formData.metalColor,
       weight: formData.weight,
       diamondWeight: formData.diamondWeight,
       size: formData.size,
@@ -238,6 +240,14 @@ export const OrderForm: React.FC<OrderFormProps> = ({ onSubmit, onCancel }) => {
                     <option value="14k">14k Gold</option>
                     <option value="Silver">Silver</option>
                     <option value="Platinum">Platinum</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Metal Colour</label>
+                  <select name="metalColor" value={formData.metalColor} onChange={handleChange} className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none">
+                    <option value="Yellow Gold">Yellow Gold</option>
+                    <option value="White Gold">White Gold</option>
+                    <option value="Rose Gold">Rose Gold</option>
                   </select>
                 </div>
                 <div>
